@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PJM103 Jeopardy — Negotiation Techniques</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Georgia', serif;
+      background: #060b2e;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 18px;
+      width: 100%;
+    }
+    header h1 {
+      font-size: clamp(1.4rem, 3vw, 2.2rem);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #f5d020;
+      text-shadow: 0 0 20px rgba(245,208,32,0.5);
+    }
+    header p {
+      color: #aac4ff;
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    /* ── Score bar ── */
+    #scorebar {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 16px;
+      background: #0d1a5c;
+      border: 2px solid #2244cc;
+      border-radius: 10px;
+      padding: 10px 24px;
+    }
+    #scorebar .score-label { color: #aac4ff; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+    #scorebar .score-value { font-size: 1.8rem; font-weight: bold; color: #f5d020; min-width: 90px; text-align: center; }
+    #scorebar .score-value.negative { color: #ff6b6b; }
+
+    #btn-reset {
+      margin-left: auto;
+      background: #6b1a1a;
+      border: 2px solid #cc3333;
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: background 0.2s;
+    }
+    #btn-reset:hover { background: #8b2222; }
+
+    /* ── Board ── */
+    #board {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 1080px;
+    }
+
+    .category-header {
+      background: #1a2e8c;
+      border: 2px solid #2244cc;
+      border-radius: 6px;
+      text-align: center;
+      padding: 14px 6px;
+      font-size: clamp(0.6rem, 1.2vw, 0.85rem);
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      line-height: 1.3;
+      color: #cce0ff;
+    }
+
+    .tile {
+      background: linear-gradient(145deg, #1a2e8c, #0d1a5c);
+      border: 2px solid #2244cc;
+      border-radius: 6px;
+      text-align: center;
+      padding: 18px 6px;
+      font-size: clamp(1rem, 2.2vw, 1.6rem);
+      font-weight: bold;
+      color: #f5d020;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+      user-select: none;
+    }
+    .tile:hover { transform: scale(1.05); background: linear-gradient(145deg, #243da8, #152474); box-shadow: 0 0 14px rgba(245,208,32,0.4); }
+    .tile.used { background: #090e2a; border-color: #1a2040; color: #333; cursor: default; pointer-events: none; }
+    .tile.used:hover { transform: none; box-shadow: none; }
+
+    /* ── Final Jeopardy button ── */
+    #final-jeopardy-btn {
+      margin-top: 14px;
+      width: 100%;
+      max-width: 1080px;
+      background: linear-gradient(135deg, #7b1a1a, #4a0a0a);
+      border: 3px solid #cc3333;
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      color: #f5d020;
+      font-size: 1.2rem;
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    #final-jeopardy-btn:hover { transform: scale(1.01); box-shadow: 0 0 20px rgba(204,51,51,0.5); }
+    #final-jeopardy-btn.used { background: #1a1a1a; border-color: #333; color: #444; pointer-events: none; cursor: default; }
+    #final-jeopardy-btn.used:hover { transform: none; box-shadow: none; }
+
+    /* ── Modal overlay ── */
+    #modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #modal-overlay.active { display: flex; }
+
+    #modal {
+      background: #0d1a5c;
+      border: 3px solid #2244cc;
+      border-radius: 14px;
+      max-width: 760px;
+      width: 100%;
+      padding: 32px;
+      position: relative;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    #modal .q-category {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #7a9fff;
+      margin-bottom: 6px;
+    }
+    #modal .q-points {
+      font-size: 2rem;
+      font-weight: bold;
+      color: #f5d020;
+      margin-bottom: 14px;
+    }
+    #modal .q-text {
+      font-size: 1.05rem;
+      line-height: 1.65;
+      color: #dde8ff;
+      margin-bottom: 22px;
+    }
+
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .choice-btn {
+      background: #1a2e8c;
+      border: 2px solid #2244cc;
+      border-radius: 8px;
+      padding: 14px 18px;
+      text-align: left;
+      color: #dde8ff;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .choice-btn:hover:not(:disabled) { background: #243da8; border-color: #5577ee; }
+    .choice-btn.correct { background: #1a5c2e; border-color: #2ecc71; color: #fff; }
+    .choice-btn.wrong   { background: #5c1a1a; border-color: #cc3333; color: #fff; }
+    .choice-btn:disabled { cursor: default; }
+
+    #feedback-box {
+      display: none;
+      background: #060b2e;
+      border: 1px solid #2244cc;
+      border-radius: 8px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: #aac4ff;
+    }
+    #feedback-box.correct-fb { border-color: #2ecc71; }
+    #feedback-box.wrong-fb   { border-color: #cc3333; }
+    #feedback-box strong { display: block; margin-bottom: 6px; font-size: 1rem; }
+    #feedback-box .correct-label { color: #2ecc71; }
+    #feedback-box .wrong-label   { color: #ff6b6b; }
+
+    .modal-footer {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn-secondary {
+      background: #333a6e;
+      border: 2px solid #4455aa;
+      color: #aac4ff;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.15s;
+    }
+    .btn-secondary:hover { background: #3d4680; }
+    .btn-primary {
+      background: #1a4a8c;
+      border: 2px solid #3377cc;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: #1e5caa; }
+
+    /* ── Final Jeopardy wager modal ── */
+    #wager-input {
+      width: 100%;
+      padding: 12px;
+      font-size: 1.3rem;
+      border-radius: 6px;
+      border: 2px solid #2244cc;
+      background: #060b2e;
+      color: #f5d020;
+      margin-top: 10px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    /* ── Result screen (correct/wrong banner) ── */
+    #result-banner {
+      display: none;
+      font-size: 1.4rem;
+      font-weight: bold;
+      text-align: center;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+    #result-banner.correct { background: #1a5c2e; color: #2ecc71; }
+    #result-banner.wrong   { background: #5c1a1a; color: #ff6b6b; }
+
+    /* ── Scrollbar ── */
+    #modal::-webkit-scrollbar { width: 6px; }
+    #modal::-webkit-scrollbar-track { background: #060b2e; }
+    #modal::-webkit-scrollbar-thumb { background: #2244cc; border-radius: 3px; }
+
+    @media (max-width: 600px) {
+      #board { gap: 4px; }
+      .tile { padding: 12px 4px; font-size: 1rem; }
+      .category-header { font-size: 0.55rem; padding: 8px 4px; }
+      #modal { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>PJM103 Jeopardy</h1>
+  <p>Negotiation Techniques — Final Exam Review</p>
+</header>
+
+<div id="scorebar">
+  <span class="score-label">Score</span>
+  <span class="score-value" id="score-display">0</span>
+  <button id="btn-reset" onclick="resetGame()">Reset Game</button>
+</div>
+
+<div id="board"></div>
+
+<div id="final-jeopardy-btn" onclick="openFinalJeopardy()">
+  Final Jeopardy — "The Full Picture"
+</div>
+
+<!-- Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="q-category" id="modal-category"></div>
+    <div class="q-points" id="modal-points"></div>
+    <div class="q-text" id="modal-question"></div>
+    <div class="choices" id="modal-choices"></div>
+    <div id="result-banner"></div>
+    <div id="feedback-box"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────
+const CATEGORIES = [
+  "Foundations & Frameworks",
+  "Name That Tactic",
+  "Ethics & Bias",
+  "Power & Communication",
+  "Relationships & Culture",
+  "Planning, Multiparty & Best Practices"
+];
+
+const POINTS = [100, 200, 300, 400, 500];
+
+// questions[categoryIndex][pointIndex]
+const QUESTIONS = [
+  // ── Cat 0: Foundations & Frameworks ──
+  [
+    {
+      q: "A software vendor and a client both need each other to close a licensing deal. Neither can walk away without losing something valuable — the vendor loses the contract, the client loses the product. This mutual reliance on each other to achieve their goals is the defining feature of:",
+      choices: [
+        "A) Zero-sum competition",
+        "B) Unilateral leverage",
+        "C) Interdependence",
+        "D) Competitive positioning"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Interdependence means both parties need each other to achieve their goals — neither can succeed alone. The scenario describes exactly that: mutual reliance with real costs for either side walking away.",
+        why_wrong: [
+          "A is wrong: Zero-sum competition describes a win-lose structure where one party's gain is the other's loss — it says nothing about mutual reliance.",
+          "B is wrong: Unilateral leverage refers to one party holding a one-sided advantage — not the mutual dependency that defines interdependence.",
+          "D is wrong: Competitive positioning is a strategic stance — it describes behavior, not the structural relationship between two parties."
+        ]
+      }
+    },
+    {
+      q: "A buyer's maximum willingness to pay is $80,000. A seller's minimum acceptable price is $72,000. Which of the following best describes the negotiable space between these two limits?",
+      choices: [
+        "A) There is no basis for agreement — the gap is too large",
+        "B) A target-point conflict requiring a third party",
+        "C) A Zone of Possible Agreement (ZOPA) from $72,000 to $80,000",
+        "D) A fixed-pie conflict that can only be resolved by splitting the difference"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "A ZOPA exists when the buyer's maximum ($80k) exceeds the seller's minimum ($72k) — any deal within that $8,000 overlap is acceptable to both parties.",
+        why_wrong: [
+          "A is wrong: There is a significant $8,000 overlap — a 'gap' would mean the seller's minimum exceeds the buyer's maximum.",
+          "B is wrong: A target-point conflict describes where each party ideally wants to land, not the range of possible agreement.",
+          "D is wrong: Fixed-pie thinking assumes resources are limited and can't be expanded — this scenario is simply identifying an overlap."
+        ]
+      }
+    },
+    {
+      q: "Your colleague says: \"I need the corner office.\" When pressed, she clarifies: \"I actually need a quiet space with natural light so I can focus during deep work.\" The second statement — the real reason beneath the stated demand — reflects a(n) ___________ rather than a position.",
+      choices: [
+        "A) Demand",
+        "B) Resistance point",
+        "C) Interest",
+        "D) Opening offer"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "An interest is the underlying need, desire, or concern that motivates a stated position. 'Quiet space with natural light' is the real need driving the demand for the corner office.",
+        why_wrong: [
+          "A is wrong: A demand is functionally the same as a position — what someone says they want on the surface.",
+          "B is wrong: A resistance point is the absolute boundary below which a negotiator will walk away — not a motivational explanation.",
+          "D is wrong: An opening offer is the first proposal made at the start of a negotiation — a tactic, not the explanation of what a party truly needs."
+        ]
+      }
+    },
+    {
+      q: "After a vendor drops their price by 5%, a project manager agrees to accelerate the payment timeline. The vendor responds by extending the warranty period. The project manager then agrees to reduce the scope of revisions. This continuous back-and-forth sequence — where each move shapes the next — best illustrates:",
+      choices: [
+        "A) Competitive anchoring",
+        "B) Mutual adjustment",
+        "C) Unilateral commitment",
+        "D) Fixed-pie bargaining"
+      ],
+      correct: 1,
+      explanation: {
+        why_correct: "Mutual adjustment describes the iterative process where each party's move influences the other's next response — neither side acts unilaterally; the negotiation evolves through ongoing reaction and adaptation.",
+        why_wrong: [
+          "A is wrong: Competitive anchoring is the tactic of making an extreme opening offer — it's a one-time positioning move, not an ongoing exchange pattern.",
+          "C is wrong: Unilateral commitment means one party locks in a position without regard for the other side — the opposite of this fluid, responsive exchange.",
+          "D is wrong: Fixed-pie bargaining assumes resources can't be expanded. This scenario involves multiple issues traded back and forth — classic mutual adjustment."
+        ]
+      }
+    },
+    {
+      q: "Two departments are competing for the same $50,000 training budget. Rather than splitting it, a facilitator discovers that Department A primarily values leadership coaching while Department B primarily values software certification. By structuring the budget to give each department what they actually value most, the facilitator is applying which integrative strategy?",
+      choices: [
+        "A) Value claiming",
+        "B) Positional bargaining",
+        "C) Competitive anchoring",
+        "D) Expanding the pie / creating value"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Expanding the pie (creating value) means restructuring a negotiation to give each party more of what they actually care about. By discovering that the departments want different things, the facilitator turns a fixed-split problem into a value-creating solution.",
+        why_wrong: [
+          "A is wrong: Value claiming is the distributive approach of capturing as much of the existing pool as possible — it doesn't involve discovering different priorities.",
+          "B is wrong: Positional bargaining focuses on stated demands rather than exploring what parties actually need.",
+          "C is wrong: Competitive anchoring is the tactic of setting an extreme opening number — a distributive move, not a strategy for restructuring resources."
+        ]
+      }
+    }
+  ],
+
+  // ── Cat 1: Name That Tactic ──
+  [
+    {
+      q: "Both parties have shaken hands and are about to finalize a vendor contract. At the last moment, the sales rep says: \"And we'll throw in priority support for the first year — just to show we value the partnership.\" This small bonus offered right at the close to seal the deal is called a:",
+      choices: [
+        "A) Nibble",
+        "B) Bogey",
+        "C) Sweetener",
+        "D) Split the difference"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "A sweetener is a small, goodwill bonus offered right at the closing stage — after the deal is essentially done — to leave the other party feeling positive and cement the agreement.",
+        why_wrong: [
+          "A is wrong: A nibble is a small additional concession requested by the buyer after the deal is agreed — it's extracted from the seller, not generously offered.",
+          "B is wrong: A bogey involves pretending an unimportant issue is a major priority — a strategic fake-out, not a closing gift.",
+          "D is wrong: Split the difference is a compromise technique — not a bonus offer."
+        ]
+      }
+    },
+    {
+      q: "During contract negotiations, every time the buyer asks a direct question about pricing methodology, the vendor's team responds by sending hundreds of pages of dense technical appendices full of irrelevant data. The buyer's legal team is overwhelmed and can no longer identify the key terms. This tactic of burying the opponent in information is called:",
+      choices: [
+        "A) Lowball",
+        "B) Nibble",
+        "C) Good Cop/Bad Cop",
+        "D) Snow Job"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "The Snow Job tactic deliberately floods the other party with excessive, irrelevant information to create confusion and prevent them from isolating the issues that matter.",
+        why_wrong: [
+          "A is wrong: Lowball is an extremely unfavorable opening offer — it's about the number, not drowning someone in paperwork.",
+          "B is wrong: A nibble is requesting a small extra concession after a deal is nearly complete — nothing to do with information overload.",
+          "C is wrong: Good Cop/Bad Cop uses two negotiators playing contrasting roles — a role-based tactic, not an information-flooding strategy."
+        ]
+      }
+    },
+    {
+      q: "During a job offer negotiation, a candidate spends considerable time insisting she must have a corner office — making it a major sticking point. In reality, she doesn't care about the office at all. Her real goal is a higher base salary. By eventually \"giving in\" on the office, she hopes to pressure the employer into offering more pay. This tactic is called:",
+      choices: [
+        "A) Highball/Lowball",
+        "B) Nibble",
+        "C) Bogey",
+        "D) Good Cop/Bad Cop"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "The Bogey involves pretending an unimportant issue is a high-priority concern, then 'conceding' it in exchange for a real concession on what you actually care about. The corner office is the bogey; the salary is the real target.",
+        why_wrong: [
+          "A is wrong: Highball/Lowball is about making an extreme opening offer to anchor the negotiation — not about manufacturing a fake priority to trade away.",
+          "B is wrong: A nibble is a small extra request made after the deal is largely agreed upon — not a staged fake concern.",
+          "D is wrong: Good Cop/Bad Cop requires two negotiators playing contrasting roles — the scenario involves a single negotiator using a fake priority."
+        ]
+      }
+    },
+    {
+      q: "A negotiator announces publicly: \"This is our absolute final offer — $45 per unit. This figure is non-negotiable, and our leadership has already signed off on it.\" Beyond just stating a number, the primary strategic purpose of framing it this way — publicly, with finality — is to:",
+      choices: [
+        "A) Invite the other side to make a counter-offer",
+        "B) Create room for future concessions",
+        "C) Signal a willingness to collaborate on new options",
+        "D) Remove ambiguity and signal that no further movement is possible"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "The power of a public, leadership-endorsed commitment is that it removes ambiguity — it signals that this position is locked in, making it harder for the other party to demand more movement.",
+        why_wrong: [
+          "A is wrong: Inviting a counter-offer requires leaving the position open and tentative — the opposite of a firm, public, non-negotiable declaration.",
+          "B is wrong: Creating room for future concessions requires not closing off flexibility — a public 'signed-off' final offer explicitly does the opposite.",
+          "C is wrong: Signaling willingness to collaborate would involve open language — a public commitment closes off collaboration rather than inviting it."
+        ]
+      }
+    },
+    {
+      q: "Negotiator A opens at $100,000 and immediately drops to $75,000 the moment the other side pushes back. Negotiator B opens at $100,000 and moves to $97,000, then $95,500, then $94,800 over three rounds. How should the other party interpret the difference between these two concession patterns?",
+      choices: [
+        "A) Negotiator B is less experienced and harder to read",
+        "B) Negotiator A's pattern signals a firm final position",
+        "C) Both patterns signal the same level of available flexibility",
+        "D) Negotiator A likely has more room; Negotiator B's decreasing moves signal approach to a limit"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Large, sudden concessions (A's $25,000 drop) signal that more room likely exists. Small, decreasing concessions (B's $3k → $1.5k → $700 pattern) signal approach to a resistance point — the moves are getting smaller and slower.",
+        why_wrong: [
+          "A is wrong: Negotiator B's pattern is not inexperience — diminishing concessions are a sophisticated, deliberate signal of approaching a floor.",
+          "B is wrong: Negotiator A's large, quick drop actually signals more flexibility, not firmness.",
+          "C is wrong: The two patterns communicate opposite things — small decreasing moves signal a limit; large sudden drops signal more room remains."
+        ]
+      }
+    }
+  ],
+
+  // ── Cat 2: Ethics & Bias ──
+  [
+    {
+      q: "A procurement manager uses a negotiation tactic that is completely within the law, but everyone in the industry considers it manipulative and disrespectful to vendors. The fact that it's legal but still ethically questionable illustrates the core difference between:",
+      choices: [
+        "A) Strategy and tactic",
+        "B) Distributive and integrative approaches",
+        "C) Legality and ethics",
+        "D) Short-term and long-term goals"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Legality refers to what written law permits; ethics refers to broader social standards of what is right or fair. Something can be fully legal while still violating the professional or community norms that define ethical behavior.",
+        why_wrong: [
+          "A is wrong: Strategy and tactic are planning concepts — they have no bearing on the legal/ethical distinction.",
+          "B is wrong: Distributive and integrative describe negotiation structures — not the relationship between legal compliance and ethical conduct.",
+          "D is wrong: Short-term vs. long-term goals is a time-horizon consideration — it doesn't explain why a legal action can still be considered ethically wrong."
+        ]
+      }
+    },
+    {
+      q: "Before a negotiation even starts, a project manager has already decided the vendor is overcharging. During the meeting, she homes in on every vague cost justification the vendor gives and mentally dismisses the clear market-competitive data the vendor presents. Which cognitive bias is most at work?",
+      choices: [
+        "A) Reactive devaluation",
+        "B) Availability heuristic",
+        "C) Endowment effect",
+        "D) Confirmation bias"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Confirmation bias is the tendency to seek, notice, and remember information that confirms existing beliefs while dismissing contradictory evidence — the PM is doing exactly this.",
+        why_wrong: [
+          "A is wrong: Reactive devaluation is the tendency to dismiss proposals simply because they come from the opposing party — not a pre-existing belief filter.",
+          "B is wrong: The availability heuristic leads to overestimating the likelihood of vivid or easily recalled events — it's about frequency estimation, not belief-driven filtering.",
+          "C is wrong: The endowment effect causes people to overvalue something they own — it's about ownership perception, not filtering incoming information."
+        ]
+      }
+    },
+    {
+      q: "When deciding whether to disclose unfavorable quality test results during a product negotiation, a senior manager stops and asks himself: \"Regardless of what's legal or what's standard in the industry — what does my own moral compass tell me is right?\" He is reasoning from which ethical framework?",
+      choices: [
+        "A) End-result ethics",
+        "B) Duty ethics",
+        "C) Personalistic ethics",
+        "D) Social contract ethics"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Personalistic ethics judges the morality of an action based on one's own conscience, values, and personal moral sense — explicitly bypassing external rules, laws, and norms. The manager's question ('what does my own moral compass tell me?') is the hallmark of this framework.",
+        why_wrong: [
+          "A is wrong: End-result ethics (consequentialism) evaluates actions based on the outcomes they produce — not based on personal conscience.",
+          "B is wrong: Duty ethics judges actions based on adherence to moral rules or obligations — not personal feelings about what seems right.",
+          "D is wrong: Social contract ethics evaluates actions based on shared social agreements and community norms — an external standard, not an individual conscience."
+        ]
+      }
+    },
+    {
+      q: "A sales rep presents this to a client: \"Sign with us and you'll save $40,000 over three years.\" A competitor's rep says: \"If you don't sign with us, you'll be paying $40,000 more than you need to over the same period.\" The total cost difference is mathematically identical. Yet each statement is likely to trigger a different emotional response. This phenomenon is called:",
+      choices: [
+        "A) Anchoring bias",
+        "B) Reactive devaluation",
+        "C) Framing",
+        "D) Confirmation bias"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Framing is the way identical information is presented — as a gain vs. a loss — that triggers different emotional responses even when the underlying facts are the same. Saving $40k feels different from avoiding a $40k loss, even though they're equivalent.",
+        why_wrong: [
+          "A is wrong: Anchoring bias is the tendency to rely heavily on the first number encountered as a reference point — not about gain/loss presentation of the same fact.",
+          "B is wrong: Reactive devaluation is discounting a proposal because of who made it — not because of how equivalent information is presented in different emotional frames.",
+          "D is wrong: Confirmation bias is selectively accepting information that fits pre-existing beliefs — it doesn't explain why two mathematically identical statements trigger different reactions."
+        ]
+      }
+    },
+    {
+      q: "After a strong contract renewal, a negotiator tells her team: \"My preparation and negotiation skill made this happen.\" The following month, after losing a major deal, she says: \"The market conditions were impossible — there was nothing I or anyone could have done.\" This pattern of attributing wins to personal ability and losses to external circumstances is called:",
+      choices: [
+        "A) Overconfidence",
+        "B) Reactive devaluation",
+        "C) Availability heuristic",
+        "D) Self-serving bias"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Self-serving bias is the consistent pattern of crediting personal skill for successes and blaming external factors for failures — protecting the ego by maintaining a positive self-image regardless of outcome.",
+        why_wrong: [
+          "A is wrong: Overconfidence is an inflated belief in one's abilities before an outcome occurs — not a post-outcome attribution pattern.",
+          "B is wrong: Reactive devaluation is dismissing proposals simply because they came from an opponent — not a pattern of explaining one's own wins and losses differently.",
+          "C is wrong: The availability heuristic involves overestimating the probability of vivid events — not how a person attributes causes after results are known."
+        ]
+      }
+    }
+  ],
+
+  // ── Cat 3: Power & Communication ──
+  [
+    {
+      q: "During a tense contract dispute, one negotiator puts down her pen, maintains eye contact, paraphrases what the other party just said, and asks a clarifying question before responding. She is not multitasking or mentally preparing her rebuttal — she is fully present with what's being said. This approach is called:",
+      choices: [
+        "A) Defensive listening",
+        "B) Passive listening",
+        "C) Active listening",
+        "D) Reflective bargaining"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Active listening involves full presence with the speaker — putting down distractions, paraphrasing, maintaining attention, and asking clarifying questions without internally drafting a rebuttal.",
+        why_wrong: [
+          "A is wrong: Defensive listening is filtering what you hear through your own assumptions and preparing counterarguments — the opposite of the open, fully present approach described.",
+          "B is wrong: Passive listening means hearing without engaging — no acknowledgment, no paraphrasing, no questions.",
+          "D is wrong: Reflective bargaining is not a recognized negotiation communication technique — it is a distractor term."
+        ]
+      }
+    },
+    {
+      q: "Two negotiators are delivering the exact same opening statement word-for-word. One says it in a loud, rising tone that sounds confrontational. The other speaks quietly with a measured, steady rhythm that sounds collaborative. Although the words are identical, the message received is completely different. This difference is due to which type of nonverbal communication?",
+      choices: [
+        "A) Proxemics (use of physical space)",
+        "B) Facial microexpressions",
+        "C) Kinesic body language",
+        "D) Paralinguistic cues"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Paralinguistic cues are the vocal characteristics of speech — tone, pitch, volume, pace, rhythm — that affect meaning independently of the actual words used. Same words, completely different message because of how they were delivered.",
+        why_wrong: [
+          "A is wrong: Proxemics refers to the use of physical space and distance between communicators — a spatial concept, not a vocal one.",
+          "B is wrong: Facial microexpressions are brief, involuntary facial movements — visual cues, not auditory or vocal characteristics.",
+          "C is wrong: Kinesic body language encompasses gestures, posture, and physical movement — physical behavior, not vocal qualities."
+        ]
+      }
+    },
+    {
+      q: "A junior analyst walks into a budget negotiation with no formal authority or title. However, she has spent three months compiling competitive pricing data that no one else at the table has seen. Despite her junior status, she has significant leverage in this negotiation. Her leverage comes from:",
+      choices: [
+        "A) Relational power",
+        "B) Contextual power (BATNA)",
+        "C) Legitimate power (formal role)",
+        "D) Informational power"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Informational power comes from controlling access to relevant, persuasive data or facts. Three months of exclusive competitive pricing research gives her real leverage — regardless of her formal title.",
+        why_wrong: [
+          "A is wrong: Relational power derives from established connections, interdependence, and trust — not from owning unique data.",
+          "B is wrong: Contextual power from BATNA is about having a strong alternative outside the negotiation if it fails — not about possessing exclusive information.",
+          "C is wrong: Legitimate power comes from formal authority, title, or organizational position — the scenario explicitly states she has no such standing."
+        ]
+      }
+    },
+    {
+      q: "After presenting a final pricing offer, a negotiator says nothing and waits silently. Ten seconds pass. Then twenty. The other side, visibly uncomfortable with the silence, volunteers a concession without being asked. What negotiation tool did the first negotiator intentionally deploy?",
+      choices: [
+        "A) A public commitment tactic",
+        "B) Linguistic manipulation",
+        "C) Strategic silence",
+        "D) A good cop/bad cop pivot"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Strategic silence is the deliberate use of pauses to create psychological discomfort and pressure the other party to fill the void — often eliciting unsolicited concessions, exactly as shown here.",
+        why_wrong: [
+          "A is wrong: A public commitment tactic involves making a position final and publicly visible — it's about verbal declaration, not using the absence of speech.",
+          "B is wrong: Linguistic manipulation involves the deliberate choice of words to shape perceptions — it requires speech, not the deliberate absence of it.",
+          "D is wrong: A good cop/bad cop pivot involves two negotiators switching between contrasting roles — a role-based duo tactic, not a solo, wordless pause."
+        ]
+      }
+    },
+    {
+      q: "A negotiator is trying to persuade a highly analytical CFO to approve a new vendor contract. Rather than using testimonials, peer pressure, or emotional appeals, she prepares a detailed ROI model, a three-year cost comparison, and a risk-adjusted analysis. This persuasion approach is aligned with which influence route?",
+      choices: [
+        "A) The Peripheral Route — emotional and contextual cues",
+        "B) Social proof and authority signals",
+        "C) The Central Route — logical arguments and objective data",
+        "D) Contextual anchoring and reciprocity"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "The Central Route to persuasion (from the Elaboration Likelihood Model) relies on logical arguments, evidence, data, and rational analysis to change minds. An ROI model and cost comparison are the textbook application of this route.",
+        why_wrong: [
+          "A is wrong: The Peripheral Route uses emotional appeals and superficial cues to influence — it bypasses critical thinking rather than engaging it.",
+          "B is wrong: Social proof and authority signals are Peripheral Route cues — they work through shortcuts, not rigorous analysis.",
+          "D is wrong: Contextual anchoring and reciprocity are specific influence tactics but are not the 'Central Route' — they work through reference points and exchange norms."
+        ]
+      }
+    }
+  ],
+
+  // ── Cat 4: Relationships & Culture ──
+  [
+    {
+      q: "A project manager is known across multiple client organizations for always delivering on her commitments — even when it's costly or inconvenient. When she enters a new vendor negotiation, vendors proactively offer her better terms before any discussion begins. This competitive advantage is primarily a result of her:",
+      choices: [
+        "A) Strong BATNA",
+        "B) Informational power",
+        "C) Positional leverage",
+        "D) Reputation"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Reputation is the accumulated credibility built through consistent, trustworthy behavior over time. Vendors offering better terms before any discussion begins reflects her known track record — the long-term payoff of a strong reputation.",
+        why_wrong: [
+          "A is wrong: A strong BATNA gives walk-away power in a specific negotiation — it doesn't cause outside parties to proactively offer better terms before a meeting starts.",
+          "B is wrong: Informational power comes from controlling access to relevant data in a specific negotiation — not from a history of reliable behavior.",
+          "C is wrong: Positional leverage comes from formal authority or structural advantages in a specific deal — not from a long track record of integrity."
+        ]
+      }
+    },
+    {
+      q: "An American PM negotiating with a partner organization abroad is frustrated: every time she directly asks junior members of the other team for their input, they stay silent and defer to the senior leader — even when she makes clear that she welcomes all perspectives. Understanding Hofstede's cultural dimensions, which dimension most directly explains this behavior?",
+      choices: [
+        "A) Uncertainty avoidance",
+        "B) Individualism vs. collectivism",
+        "C) Masculinity vs. femininity",
+        "D) Power distance"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Power distance measures how much a culture accepts and expects unequal distribution of power. In high power distance cultures, junior members strongly defer to senior authority and would not speak out of turn even when invited.",
+        why_wrong: [
+          "A is wrong: Uncertainty avoidance measures a culture's tolerance for ambiguity — not whether people defer to hierarchy.",
+          "B is wrong: Individualism vs. collectivism measures whether people prioritize personal or group goals — not whether junior members defer to senior leaders.",
+          "C is wrong: Masculinity vs. femininity measures whether a culture values assertiveness vs. cooperation — not hierarchical deference."
+        ]
+      }
+    },
+    {
+      q: "Two vendors submit proposals for the same contract. Only one wins. The losing vendor later tells a colleague: \"I'm disappointed we didn't get it, but honestly, the process felt fair — the PM explained the decision, listened to our concerns, and treated us respectfully throughout.\" The losing vendor's sense of fairness is based on which concept?",
+      choices: [
+        "A) Distributive justice (fairness of outcomes)",
+        "B) Procedural justice (fairness of formal rules)",
+        "C) Interactional justice",
+        "D) Reciprocity norms"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Interactional justice is the perceived fairness of how you were treated during a process — the quality of interpersonal communication, explanation, and respect received — regardless of the outcome.",
+        why_wrong: [
+          "A is wrong: Distributive justice concerns the fairness of the outcome itself — who got what. The vendor lost the contract, so distributive justice would actually be low.",
+          "B is wrong: Procedural justice relates to the fairness of formal rules and processes — not the quality of personal treatment and communication.",
+          "D is wrong: Reciprocity norms describe the expectation that favors or concessions will be returned in kind — not a form of justice perception."
+        ]
+      }
+    },
+    {
+      q: "A US-based negotiator interprets a Japanese partner's polite silence and indirect phrasing as agreement and moves to finalize the deal. Days later, the partner expresses serious reservations that had been present all along but never stated directly. The US negotiator applied ______________ communication assumptions to a(n) ______________ communication culture.",
+      choices: [
+        "A) High-context ... low-context",
+        "B) Direct ... high-context",
+        "C) Explicit ... indirect",
+        "D) Low-context ... high-context"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Low-context communication (common in the US) relies on explicit verbal statements — what's said is what's meant. High-context communication (common in Japan) relies on indirect signals, silence, and shared understanding. The American misread a high-context style through a low-context lens.",
+        why_wrong: [
+          "A is wrong: This answer reverses the pair — the American applied low-context (not high-context) assumptions, and Japan is a high-context (not low-context) culture.",
+          "B is wrong: 'Direct' essentially synonymous with low-context but doesn't use the recognized high-context/low-context terminology pair from the course.",
+          "C is wrong: 'Explicit' and 'indirect' are informal descriptors — they don't match the formal Hall/Hofstede framework terms the course tests."
+        ]
+      }
+    },
+    {
+      q: "Two departments that previously collaborated on a successful project walk into a new joint budget negotiation expecting the other to share information freely and make reasonable concessions. A third department, with no prior history with either, approaches the same table cautiously, sharing very little. The key difference in their opening postures is primarily explained by:",
+      choices: [
+        "A) Differences in formal authority or departmental size",
+        "B) Each department's individual BATNA strength",
+        "C) Positional bargaining strategies each team was taught",
+        "D) The impact of past relationship history on trust levels and behavioral expectations"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Past relationship history shapes the expectations, trust levels, and behavioral norms that parties bring into a new negotiation. Prior success breeds openness; no prior history breeds caution.",
+        why_wrong: [
+          "A is wrong: Formal authority or department size are positional power factors — they don't explain why prior collaboration leads to open information-sharing behavior.",
+          "B is wrong: BATNA strength affects a party's walk-away power in this specific negotiation — it doesn't explain why some teams share freely while others guard information.",
+          "C is wrong: The scenario explicitly attributes the difference to relationship history — not to training or strategy."
+        ]
+      }
+    }
+  ],
+
+  // ── Cat 5: Planning, Multiparty & Best Practices ──
+  [
+    {
+      q: "Before a salary negotiation, a candidate decides: \"My overall approach will be to anchor on market data and position my ask as a long-term investment in the role.\" This overall approach is a ___________. The specific move of producing a competing offer at the right moment to apply pressure is a ___________.",
+      choices: [
+        "A) Tactic ... strategy",
+        "B) Strategy ... tactic",
+        "C) Contingency plan ... BATNA",
+        "D) Objective ... resistance point"
+      ],
+      correct: 1,
+      explanation: {
+        why_correct: "A strategy is the overall plan for achieving goals — how you intend to approach the negotiation. A tactic is a specific action or move executed within that plan. Anchoring on market data is the strategy; producing a competing offer at a precise moment is the tactic.",
+        why_wrong: [
+          "A is wrong: This answer reverses the definitions — calling the overall approach a 'tactic' and the specific move a 'strategy' contradicts the course framework.",
+          "C is wrong: A contingency plan is a fallback for unexpected turns, and a BATNA is the best alternative if negotiations fail — neither describes overall approach vs. specific execution.",
+          "D is wrong: An objective is the goal itself and a resistance point is the walk-away threshold — neither describes planning approach vs. moment-to-moment execution."
+        ]
+      }
+    },
+    {
+      q: "A company is entering negotiations with a government-owned firm in a country currently under international economic sanctions. Their legal team warns them that certain deal structures are restricted by foreign law. These sanctions and legal constraints — which the negotiating team cannot control — are examples of which type of context factor in international negotiation?",
+      choices: [
+        "A) Immediate context",
+        "B) Relational context",
+        "C) Environmental context",
+        "D) Tactical context"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Environmental context factors are the large-scale background conditions — political systems, legal frameworks, economic climate, international sanctions — that exist outside any individual negotiator's control and set the boundaries within which negotiations occur.",
+        why_wrong: [
+          "A is wrong: Immediate context factors are conditions that the negotiating parties can directly influence — like relative bargaining power or relationship structure.",
+          "B is wrong: Relational context refers to the history and trust between the specific negotiating parties — not macro-level political and legal constraints.",
+          "D is wrong: Tactical context is not a recognized term in the course framework — it is a distractor."
+        ]
+      }
+    },
+    {
+      q: "Two parties are negotiating a multi-year software services contract. Party A cares most about fast deployment; Party B cares most about minimizing licensing fees. By treating deployment speed and pricing as separate, tradeable issues — rather than forcing everything into a single price negotiation — both parties unlock more value. This planning technique is called:",
+      choices: [
+        "A) Positional anchoring",
+        "B) Contingency planning",
+        "C) Unilateral strategy development",
+        "D) Issue unbundling / logrolling"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "Issue unbundling separates a negotiation into discrete, tradeable issues. Logrolling then trades across those issues so each party gets more of what they value most. Together they create value by recognizing that parties have different priorities.",
+        why_wrong: [
+          "A is wrong: Positional anchoring is about setting an extreme opening offer — not about structuring multiple issues for trade-based value creation.",
+          "B is wrong: Contingency planning prepares a negotiator for unexpected turns — it doesn't describe a technique for identifying and trading across multiple issues.",
+          "C is wrong: Unilateral strategy development means planning without accounting for the other party's responses — not a technique for restructuring issues."
+        ]
+      }
+    },
+    {
+      q: "A cross-functional project team uses majority vote to select a new vendor. Three team members who were outvoted become passive-aggressive during implementation and delay key decisions. A facilitator later argues that reaching a solution all members could actively endorse — even if the process took longer — would have prevented this. The facilitator is advocating for which decision-making approach?",
+      choices: [
+        "A) Majority rule",
+        "B) Unanimity rule (all must agree completely)",
+        "C) Consensus decision-making",
+        "D) Arbitration by a neutral party"
+      ],
+      correct: 2,
+      explanation: {
+        why_correct: "Consensus decision-making seeks a solution that all parties can actively support and commit to — even if it's not everyone's first choice. This produces higher implementation buy-in and prevents the passive resistance shown in the scenario.",
+        why_wrong: [
+          "A is wrong: Majority rule produced the problem in the scenario — the outvoted minority had no stake in the outcome and became obstructive.",
+          "B is wrong: Unanimity requires complete agreement from all parties — it's stricter and harder to achieve than consensus, and often paralyzes large groups.",
+          "D is wrong: Arbitration by a neutral party imposes a decision from outside the group — it doesn't build internal buy-in or commitment."
+        ]
+      }
+    },
+    {
+      q: "A seasoned negotiator deliberately shares enough information to demonstrate good faith and encourage collaboration, but strategically withholds her true walk-away point and best alternative. Her counterpart does exactly the same. Both parties are simultaneously being transparent AND holding back. This perfectly describes which of the negotiation paradoxes identified in Chapter 12?",
+      choices: [
+        "A) The paradox of claiming value vs. creating value",
+        "B) The paradox of strategy vs. opportunistic adaptation",
+        "C) The paradox of trusting vs. distrusting",
+        "D) The paradox of being open/honest vs. closed/self-protective"
+      ],
+      correct: 3,
+      explanation: {
+        why_correct: "The open/honest vs. closed/self-protective paradox captures the fundamental tension all negotiators face: sharing enough to build trust and collaboration, while protecting the key leverage points (BATNA, resistance point) that give you power.",
+        why_wrong: [
+          "A is wrong: The claiming vs. creating value paradox refers to the tension between competitive value-claiming and collaborative value-creation — not about what information to reveal or withhold.",
+          "B is wrong: The strategy vs. opportunistic adaptation paradox is about maintaining a plan while staying flexible to new information — not about disclosure decisions.",
+          "C is wrong: The trusting vs. distrusting paradox is about whether to believe and rely on the other party — not about how much information to strategically share or protect."
+        ]
+      }
+    }
+  ]
+];
+
+const FINAL_JEOPARDY = {
+  category: "The Full Picture",
+  q: `A project manager is preparing for a critical vendor contract renewal. Over two weeks, she researches the market and identifies a backup vendor who can meet 80% of her needs at a lower price — giving her a real walk-away option. She knows that switching vendors would still be disruptive for her team, so she doesn't lead with that information.
+
+In the negotiation, she openly shares her timeline constraints and future project pipeline to build rapport, but says nothing about the backup vendor. When the current vendor presents their opening offer, she pauses for 15 seconds without speaking. The vendor fills the silence with an unsolicited price concession. She ultimately agrees to a deal slightly above her target — not the best possible price, but one that preserves a strong long-term relationship.
+
+Which combination of negotiation concepts BEST explains why this project manager's approach was effective?`,
+  choices: [
+    "A) She used a snow job to overwhelm the vendor, combined with active listening and distributive anchoring to extract maximum value from a zero-sum situation",
+    "B) She diagnosed the structure as purely distributive and deployed a highball opening offer to anchor the negotiation far in her favor before conceding",
+    "C) She leveraged a strong BATNA for walk-away confidence, used strategic transparency to build trust while protecting her key leverage, deployed silence as a tactical tool, and kept the long-term relationship intact — applying multiple Ch. 12 best practices simultaneously",
+    "D) She applied the bogey tactic by faking interest in timeline flexibility, used reactive devaluation to dismiss the vendor's first offer, and closed with a sweetener to seal the deal"
+  ],
+  correct: 2,
+  explanation: {
+    why_correct: "This question tests whether you can see multiple course concepts working together in one real scenario: BATNA development (walk-away confidence), strategic transparency (shared pipeline but withheld backup vendor), strategic silence (15-second pause that elicited unsolicited concession), and long-term relationship preservation — all Ch. 12 best practices applied simultaneously.",
+    why_wrong: [
+      "A is wrong: She did not use a snow job (information overload). She shared selectively and thoughtfully — the opposite of flooding someone with irrelevant data.",
+      "B is wrong: She never made a highball opening offer. The scenario describes her responding to the vendor's offer, not anchoring aggressively.",
+      "D is wrong: She didn't fake interest in timeline flexibility (no bogey), didn't dismiss the vendor's offer (she accepted it with a concession), and the sweetener was not used."
+    ]
+  }
+};
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let score = 0;
+let used = Array.from({length: 6}, () => Array(5).fill(false));
+let finalJeopardyUsed = false;
+let currentQ = null; // { catIdx, ptIdx, isFinal }
+let answered = false;
+
+// ─────────────────────────────────────────────
+// BOARD RENDER
+// ─────────────────────────────────────────────
+function buildBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  // Category headers
+  CATEGORIES.forEach(cat => {
+    const el = document.createElement('div');
+    el.className = 'category-header';
+    el.textContent = cat;
+    board.appendChild(el);
+  });
+
+  // Tiles: 5 rows × 6 cols
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 6; c++) {
+      const el = document.createElement('div');
+      el.className = 'tile' + (used[c][r] ? ' used' : '');
+      el.textContent = used[c][r] ? '' : '$' + POINTS[r];
+      el.dataset.cat = c;
+      el.dataset.row = r;
+      if (!used[c][r]) el.onclick = () => openQuestion(c, r);
+      board.appendChild(el);
+    }
+  }
+
+  // Final Jeopardy button
+  const fjBtn = document.getElementById('final-jeopardy-btn');
+  fjBtn.className = finalJeopardyUsed ? 'used' : '';
+  if (!finalJeopardyUsed) {
+    fjBtn.onclick = openFinalJeopardy;
+    fjBtn.textContent = 'Final Jeopardy — "The Full Picture"';
+  } else {
+    fjBtn.onclick = null;
+    fjBtn.textContent = 'Final Jeopardy — Completed';
+  }
+}
+
+// ─────────────────────────────────────────────
+// SCORE
+// ─────────────────────────────────────────────
+function updateScore() {
+  const el = document.getElementById('score-display');
+  el.textContent = (score < 0 ? '-$' + Math.abs(score) : '$' + score);
+  el.className = 'score-value' + (score < 0 ? ' negative' : '');
+}
+
+// ─────────────────────────────────────────────
+// OPEN REGULAR QUESTION
+// ─────────────────────────────────────────────
+function openQuestion(catIdx, rowIdx) {
+  const qData = QUESTIONS[catIdx][rowIdx];
+  currentQ = { catIdx, ptIdx: rowIdx, isFinal: false };
+  answered = false;
+
+  document.getElementById('modal-category').textContent = CATEGORIES[catIdx];
+  document.getElementById('modal-points').textContent = '$' + POINTS[rowIdx];
+  document.getElementById('modal-question').textContent = qData.q;
+
+  renderChoices(qData.choices, qData.correct, qData.explanation, POINTS[rowIdx]);
+  showModal(false);
+}
+
+// ─────────────────────────────────────────────
+// OPEN FINAL JEOPARDY
+// ─────────────────────────────────────────────
+let wagerValue = 0;
+let fjPhase = 'wager'; // 'wager' | 'question'
+
+function openFinalJeopardy() {
+  currentQ = { isFinal: true };
+  fjPhase = 'wager';
+  answered = false;
+
+  document.getElementById('modal-category').textContent = 'Final Jeopardy';
+  document.getElementById('modal-points').textContent = 'The Full Picture';
+  document.getElementById('modal-question').innerHTML =
+    '<strong>Enter your wager (max: your current score or $0 minimum):</strong>';
+
+  const choicesEl = document.getElementById('modal-choices');
+  choicesEl.innerHTML = `
+    <input id="wager-input" type="number" min="0" max="${Math.max(score, 0)}"
+           placeholder="Enter wager..." value="" />
+  `;
+
+  document.getElementById('result-banner').style.display = 'none';
+  document.getElementById('feedback-box').style.display = 'none';
+
+  const footer = document.getElementById('modal-footer');
+  footer.innerHTML = '';
+
+  const backBtn = document.createElement('button');
+  backBtn.className = 'btn-secondary';
+  backBtn.textContent = 'Go Back';
+  backBtn.onclick = closeModal;
+  footer.appendChild(backBtn);
+
+  const nextBtn = document.createElement('button');
+  nextBtn.className = 'btn-primary';
+  nextBtn.textContent = 'Reveal Question';
+  nextBtn.onclick = revealFinalQuestion;
+  footer.appendChild(nextBtn);
+
+  showModal(true);
+}
+
+function revealFinalQuestion() {
+  const input = document.getElementById('wager-input');
+  const val = parseInt(input.value, 10);
+  if (isNaN(val) || val < 0) {
+    alert('Please enter a valid wager (0 or more).');
+    return;
+  }
+  wagerValue = val;
+  fjPhase = 'question';
+
+  document.getElementById('modal-question').textContent = FINAL_JEOPARDY.q;
+
+  renderChoices(
+    FINAL_JEOPARDY.choices,
+    FINAL_JEOPARDY.correct,
+    FINAL_JEOPARDY.explanation,
+    wagerValue,
+    true
+  );
+}
+
+// ─────────────────────────────────────────────
+// RENDER CHOICES
+// ─────────────────────────────────────────────
+function renderChoices(choices, correct, explanation, points, isFinal = false) {
+  const choicesEl = document.getElementById('modal-choices');
+  choicesEl.innerHTML = '';
+
+  const result = document.getElementById('result-banner');
+  const feedback = document.getElementById('feedback-box');
+  result.style.display = 'none';
+  feedback.style.display = 'none';
+
+  choices.forEach((text, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = text;
+    btn.onclick = () => selectChoice(idx, correct, explanation, points, isFinal);
+    choicesEl.appendChild(btn);
+  });
+
+  const footer = document.getElementById('modal-footer');
+  footer.innerHTML = '';
+
+  if (!isFinal) {
+    const backBtn = document.createElement('button');
+    backBtn.className = 'btn-secondary';
+    backBtn.id = 'go-back-btn';
+    backBtn.textContent = 'Go Back (don\'t answer)';
+    backBtn.onclick = goBack;
+    footer.appendChild(backBtn);
+  }
+}
+
+// ─────────────────────────────────────────────
+// SELECT A CHOICE
+// ─────────────────────────────────────────────
+function selectChoice(selectedIdx, correct, explanation, points, isFinal) {
+  if (answered) return;
+  answered = true;
+
+  const btns = document.querySelectorAll('.choice-btn');
+  btns.forEach((btn, idx) => {
+    btn.disabled = true;
+    if (idx === correct) btn.classList.add('correct');
+    else if (idx === selectedIdx) btn.classList.add('wrong');
+  });
+
+  const isCorrect = selectedIdx === correct;
+  const pointChange = isCorrect ? points : -Math.floor(points / 2);
+  score += pointChange;
+  updateScore();
+
+  // Mark used
+  if (!isFinal) {
+    used[currentQ.catIdx][currentQ.ptIdx] = true;
+  } else {
+    finalJeopardyUsed = true;
+  }
+
+  // Result banner
+  const banner = document.getElementById('result-banner');
+  banner.style.display = 'block';
+  if (isCorrect) {
+    banner.className = 'correct';
+    banner.textContent = 'Correct! +$' + points;
+  } else {
+    banner.className = 'wrong';
+    banner.textContent = 'Incorrect. -$' + Math.floor(points / 2);
+  }
+
+  // Feedback
+  const fb = document.getElementById('feedback-box');
+  fb.style.display = 'block';
+  fb.className = isCorrect ? 'correct-fb' : 'wrong-fb';
+
+  let html = `<strong class="${isCorrect ? 'correct-label' : 'wrong-label'}">${isCorrect ? 'Why this is correct:' : 'Why this is wrong & the correct answer:'}</strong>`;
+  html += `<p style="margin-bottom:10px">${explanation.why_correct}</p>`;
+  if (!isCorrect) {
+    html += `<p style="color:#aac4ff;margin-bottom:6px;font-weight:bold">Why the other options are wrong:</p>`;
+  } else {
+    html += `<p style="color:#aac4ff;margin-bottom:6px;font-weight:bold">Why the other options are wrong:</p>`;
+  }
+  explanation.why_wrong.forEach(w => {
+    html += `<p style="margin-bottom:6px">• ${w}</p>`;
+  });
+  fb.innerHTML = html;
+
+  // Footer: remove go back, add close
+  const footer = document.getElementById('modal-footer');
+  footer.innerHTML = '';
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'btn-primary';
+  closeBtn.textContent = 'Back to Board';
+  closeBtn.onclick = () => { closeModal(); buildBoard(); };
+  footer.appendChild(closeBtn);
+}
+
+// ─────────────────────────────────────────────
+// GO BACK (without answering)
+// ─────────────────────────────────────────────
+function goBack() {
+  closeModal();
+  // Question tile stays active (not marked as used)
+}
+
+// ─────────────────────────────────────────────
+// MODAL HELPERS
+// ─────────────────────────────────────────────
+function showModal(hideFinalPoints) {
+  if (hideFinalPoints) {
+    document.getElementById('modal-points').style.opacity = '0.6';
+  } else {
+    document.getElementById('modal-points').style.opacity = '1';
+  }
+  document.getElementById('modal-overlay').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('active');
+  buildBoard();
+}
+
+// Close on overlay click (not modal itself)
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this && !answered) {
+    goBack();
+  }
+});
+
+// ─────────────────────────────────────────────
+// RESET
+// ─────────────────────────────────────────────
+function resetGame() {
+  if (!confirm('Reset the entire game? All progress will be lost.')) return;
+  score = 0;
+  used = Array.from({length: 6}, () => Array(5).fill(false));
+  finalJeopardyUsed = false;
+  answered = false;
+  currentQ = null;
+  updateScore();
+  closeModal();
+  buildBoard();
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+buildBoard();
+updateScore();
+</script>
+</body>
+</html>
